@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BTC 15-minute board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b1433;--panel:#111c44;--line:#22306a;--ink:#eef2ff;--dim:#9aa6d6;--acc:#4fc1c6;--yel:#f7e463;--hot:#e8452c;--up:#26a69a;--down:#ef5350;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--acc)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:14px max(2vw,16px);border-bottom:1px solid var(--line)}
+h1{font:700 26px/1.05 "Inter Tight",Inter,sans-serif;margin:0;margin-right:auto}
+#stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
+.stat{background:var(--bg);padding:10px max(2vw,16px)}
+.stat b{display:block;font:700 26px/1.15 "Inter Tight",Inter,sans-serif;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--dim)}
+.stat.alert b{color:var(--hot)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 300px}
+#charts{display:flex;flex-direction:column;border-right:1px solid var(--line)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px max(2vw,16px)}
+.bar .t{margin-right:auto;font-weight:600}
+#btc{height:min(58vh,560px);min-height:340px;position:relative}
+#btc.drawing{cursor:crosshair}
+#yes{height:220px}
+button,input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 12px}
+button{cursor:pointer;font-weight:500}
+button:hover{border-color:var(--acc)}
+button.on{background:var(--acc);color:#06222e;border-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+aside{padding:16px;display:flex;flex-direction:column;gap:12px}
+aside h2{font:600 15px/1.2 Inter,sans-serif;color:var(--dim);margin:6px 0 0}
+#mkt{font-weight:600;line-height:1.35}
+.note{font-size:13px;color:var(--dim);margin:0}
+#kstatus.err{color:var(--hot)}
+form{display:flex;gap:8px}
+form input{flex:1}
+ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+li{display:grid;grid-template-columns:28px minmax(0,1fr) 44px;gap:6px;align-items:center}
+li input[type=color]{padding:0;width:28px;min-height:28px;height:28px;border-radius:50%;border:0;background:none}
+li .vals{display:flex;flex-direction:column;gap:4px}
+li .vals input{min-height:36px;padding:0 8px}
+li .x{padding:0;color:var(--dim)}
+li .x:hover{color:var(--hot);border-color:var(--hot)}
+details{border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;color:var(--dim);font-weight:600;min-height:32px}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--dim);margin-top:8px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}#charts{border-right:0;border-bottom:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>BTC 15-minute board</h1>
+  <a href="index.html">Watchlist charts</a>
+</header>
+<section id="stats">
+  <div class="stat"><b id="sBtc">—</b><span>BTC/USD · Coinbase <i id="cstatus">connecting</i></span></div>
+  <div class="stat"><b id="sTarget">—</b><span id="sDiff">Kalshi target</span></div>
+  <div class="stat"><b id="sYes">—</b><span id="sBook">Yes price</span></div>
+  <div class="stat" id="cdBox"><b id="sCd">—</b><span id="sCdl">Time to close</span></div>
+  <div class="stat"><b id="sAvg">—</b><span id="sAvgl">60-sec average (est.)</span></div>
+</section>
+<main>
+  <section id="charts">
+    <div class="bar">
+      <span class="t">Bitcoin</span>
+      <span id="tfs"></span>
+      <button type="button" id="draw">Draw line</button>
+    </div>
+    <div id="btc"></div>
+    <div class="bar"><span class="t">Kalshi Yes price (¢)</span><span class="note" id="yesNote"></span></div>
+    <div id="yes"></div>
+  </section>
+  <aside>
+    <h2>Current market</h2>
+    <div id="mkt">Loading…</div>
+    <p class="note" id="kstatus"></p>
+
+    <h2>My lines</h2>
+    <form id="addf">
+      <input id="addp" type="number" step="0.01" inputmode="decimal" placeholder="Price, e.g. 97250" aria-label="Line price">
+      <button type="submit">Add</button>
+    </form>
+    <p class="note">Or press Draw line, or Shift+click the chart. Drag a line to move it.</p>
+    <ul id="lines"></ul>
+    <button type="button" id="clear">Clear my lines</button>
+
+    <details>
+      <summary>Settings</summary>
+      <form id="setf" style="flex-direction:column">
+        <label>Kalshi series ticker<input id="setSeries" autocomplete="off"></label>
+        <label>Kalshi API host (or your relay URL)<input id="setHost" autocomplete="off"></label>
+        <button type="submit">Save</button>
+      </form>
+      <p class="note" style="margin-top:8px">If Kalshi data won't load, set up the free relay in RELAY.md and paste its URL here.</p>
+    </details>
+    <p class="note">BTC from Coinbase's public feed. Kalshi data is display only. The 60-sec average uses Coinbase prices as a stand-in for the CF Benchmarks RTI.</p>
+  </aside>
+</main>
+
+<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+{
+const KEY = 'btcboard.v1';
+const DEF = {series: 'KXBTC15M', host: 'https://api.elections.kalshi.com', tf: 60, lines: []};
+let cfg;
+try { cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY)) || {}) } catch { cfg = Object.assign({}, DEF) }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)) } catch {} };
+const $ = id => document.getElementById(id);
+const usd = n => n == null || isNaN(n) ? '—' : '$' + n.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const nowS = () => Date.now() / 1000;
+const COLORS = ['#f7e463', '#ff6f59', '#b388ff', '#7ee787', '#ffffff'];
+
+// ---------- charts ----------
+const LC = window.LightweightCharts;
+if (!LC) { $('mkt').textContent = 'Chart library failed to load. Check your connection and refresh.'; throw new Error('no lib'); }
+const fmt = (t, sec) => new Date(t * 1000).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit', second: sec ? '2-digit' : undefined});
+const base = sec => ({
+  autoSize: true,
+  layout: {background: {type: 'solid', color: '#0b1433'}, textColor: '#9aa6d6', fontFamily: 'Inter, system-ui, sans-serif'},
+  grid: {vertLines: {color: 'rgba(34,48,106,.5)'}, horzLines: {color: 'rgba(34,48,106,.5)'}},
+  rightPriceScale: {borderColor: '#22306a'},
+  timeScale: {borderColor: '#22306a', timeVisible: true, secondsVisible: sec, tickMarkFormatter: t => fmt(t, sec)},
+  localization: {timeFormatter: t => fmt(t, true)},
+  crosshair: {mode: 0}
+});
+const btcEl = $('btc');
+const chart = LC.createChart(btcEl, base(false));
+const candles = chart.addCandlestickSeries({upColor: '#26a69a', downColor: '#ef5350', borderVisible: false, wickUpColor: '#26a69a', wickDownColor: '#ef5350'});
+const ychart = LC.createChart($('yes'), base(true));
+const yser = ychart.addLineSeries({color: '#4fc1c6', lineWidth: 2, autoscaleInfoProvider: () => ({priceRange: {minValue: 0, maxValue: 100}})});
+ychart.priceScale('right').applyOptions({scaleMargins: {top: 0.04, bottom: 0.04}});
+yser.createPriceLine({price: 50, color: '#9aa6d6', lineStyle: 2, lineWidth: 1, axisLabelVisible: true, title: '50¢'});
+
+let targetLine = null, avgLine = null;
+
+// ---------- Coinbase BTC ----------
+let last = null, bars = [], price = null, samples = [], ws = null, wsTry = 0, hiddenAt = 0;
+
+async function loadCandles() {
+  try {
+    const r = await fetch('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=' + cfg.tf);
+    const d = await r.json();
+    bars = d.map(c => ({time: c[0], low: c[1], high: c[2], open: c[3], close: c[4]})).sort((a, b) => a.time - b.time);
+    candles.setData(bars);
+    last = bars[bars.length - 1] || null;
+    if (last && price == null) setPrice(last.close);
+  } catch (e) { $('cstatus').textContent = '· candles failed to load'; }
+}
+
+function onTick(p) {
+  setPrice(p);
+  const t = Math.floor(nowS() / cfg.tf) * cfg.tf;
+  if (!last || t > last.time) last = {time: t, open: p, high: p, low: p, close: p};
+  else last = {time: last.time, open: last.open, high: Math.max(last.high, p), low: Math.min(last.low, p), close: p};
+  candles.update(last);
+}
+
+function setPrice(p) { price = p; $('sBtc').textContent = usd(p); updateDiff(); }
+
+function connect() {
+  try { ws = new WebSocket('wss://ws-feed.exchange.coinbase.com'); } catch { return retry(); }
+  ws.onopen = () => { wsTry = 0; $('cstatus').textContent = '· live'; ws.send(JSON.stringify({type: 'subscribe', product_ids: ['BTC-USD'], channels: ['ticker']})); };
+  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.type === 'ticker' && m.price) onTick(+m.price); };
+  ws.onclose = () => { $('cstatus').textContent = '· reconnecting'; retry(); };
+  ws.onerror = () => ws.close();
+}
+function retry() { setTimeout(connect, Math.min(30000, 1000 * 2 ** wsTry++)); }
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (hiddenAt && Date.now() - hiddenAt > 30000) { loadCandles(); if (!ws || ws.readyState > 1) connect(); }
+});
+
+// one sample per second, like the RTI's 60 samples in the final minute
+setInterval(() => {
+  if (price == null) return;
+  const t = Math.floor(nowS());
+  samples.push({t, p: price});
+  if (samples.length > 1200) samples.splice(0, samples.length - 1200);
+  tickClock();
+}, 1000);
+
+// ---------- Kalshi ----------
+let mkt = null, yesPts = [];
+const kurl = p => cfg.host.replace(/\/+$/, '') + '/trade-api/v2' + p;
+const cents = (m, k) => m[k] != null ? +m[k] : m[k + '_dollars'] != null ? +m[k + '_dollars'] * 100 : null;
+
+function strikeOf(m) {
+  for (const k of ['floor_strike', 'cap_strike', 'functional_strike']) if (m[k] != null && !isNaN(+m[k])) return +m[k];
+  for (const k of ['yes_sub_title', 'subtitle', 'title']) {
+    const s = m[k] && String(m[k]).match(/\$\s?([\d,]+(?:\.\d+)?)/);
+    if (s) return +s[1].replace(/,/g, '');
+  }
+  return null;
+}
+
+async function getMarkets() {
+  const r = await fetch(kurl('/markets?status=open&limit=50&series_ticker=' + encodeURIComponent(cfg.series)));
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return (await r.json()).markets || [];
+}
+
+async function refreshMarket() {
+  try {
+    const list = (await getMarkets()).filter(m => Date.parse(m.close_time) > Date.now())
+      .sort((a, b) => Date.parse(a.close_time) - Date.parse(b.close_time));
+    const m = list[0];
+    const ks = $('kstatus'); ks.className = 'note';
+    if (!m) { ks.textContent = 'No open market in series ' + cfg.series + ' right now.'; return; }
+    if (!mkt || m.ticker !== mkt.ticker) { yesPts = []; yser.setData([]); backfill(m); }
+    mkt = m;
+    ks.textContent = 'Updated ' + new Date().toLocaleTimeString();
+    showMarket();
+  } catch (e) {
+    const ks = $('kstatus'); ks.className = 'note err';
+    ks.textContent = 'Kalshi data blocked or unavailable (' + e.message + '). Set up the relay in RELAY.md, or add your target as a line by hand.';
+    if (!mkt) $('mkt').textContent = 'Not connected to Kalshi';
+  }
+}
+
+async function backfill(m) {
+  try {
+    const st = Math.floor(Date.parse(m.open_time) / 1000), en = Math.floor(nowS());
+    const r = await fetch(kurl('/series/' + encodeURIComponent(cfg.series) + '/markets/' + encodeURIComponent(m.ticker) + '/candlesticks?period_interval=1&start_ts=' + st + '&end_ts=' + en));
+    if (!r.ok) return;
+    const pts = ((await r.json()).candlesticks || []).map(c => {
+      const pr = c.price || {}, b = c.yes_bid || {}, a = c.yes_ask || {};
+      let v = pr.close ?? (pr.close_dollars != null ? pr.close_dollars * 100 : null);
+      if (v == null && b.close != null && a.close != null) v = (b.close + a.close) / 2;
+      return v == null ? null : {time: c.end_period_ts, value: +v};
+    }).filter(Boolean);
+    if (mkt && mkt.ticker === m.ticker && pts.length) {
+      yesPts = pts.concat(yesPts.filter(p => p.time > pts[pts.length - 1].time));
+      yser.setData(yesPts);
+    }
+  } catch {}
+}
+
+function showMarket() {
+  const m = mkt;
+  $('mkt').textContent = m.title + (m.yes_sub_title ? ' — ' + m.yes_sub_title : '');
+  const k = strikeOf(m);
+  $('sTarget').textContent = usd(k);
+  if (k != null) {
+    if (!targetLine) targetLine = candles.createPriceLine({price: k, color: '#4fc1c6', lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: 'Kalshi target'});
+    else targetLine.applyOptions({price: k});
+  }
+  const bid = cents(m, 'yes_bid'), ask = cents(m, 'yes_ask'), lp = cents(m, 'last_price');
+  const mid = bid != null && ask != null && ask > 0 ? (bid + ask) / 2 : lp;
+  $('sYes').textContent = mid == null ? '—' : Math.round(mid) + '¢';
+  $('sBook').textContent = 'Yes · bid ' + (bid ?? '—') + '¢ / ask ' + (ask ?? '—') + '¢ · last ' + (lp ?? '—') + '¢';
+  if (mid != null) {
+    const t = Math.floor(nowS());
+    if (!yesPts.length || t > yesPts[yesPts.length - 1].time) { const p = {time: t, value: mid}; yesPts.push(p); yser.update(p); }
+  }
+  $('yesNote').textContent = m.ticker;
+  updateDiff();
+}
+
+function updateDiff() {
+  const k = mkt && strikeOf(mkt);
+  if (k == null || price == null) return;
+  const d = price - k;
+  $('sDiff').textContent = 'Kalshi target · BTC ' + (d >= 0 ? 'above by ' : 'below by ') + usd(Math.abs(d));
+}
+
+function tickClock() {
+  const avg = a => a.reduce((s, x) => s + x.p, 0) / a.length;
+  const t = nowS();
+  const roll = samples.filter(s => s.t > t - 60);
+  let label = '60-sec average (est.)', val = roll.length ? avg(roll) : null;
+  if (mkt) {
+    const close = Date.parse(mkt.close_time) / 1000, left = close - t;
+    if (left > 0) {
+      const mm = Math.floor(left / 60), ss = Math.floor(left % 60);
+      $('sCd').textContent = mm + ':' + String(ss).padStart(2, '0');
+      $('sCdl').textContent = left <= 60 ? 'Final minute: settlement window' : 'Time to close';
+      $('cdBox').classList.toggle('alert', left <= 60);
+      if (left <= 60) {
+        const fin = samples.filter(s => s.t > close - 60 && s.t <= close);
+        if (fin.length) { val = avg(fin); label = 'Settlement est. (' + fin.length + ' of 60 sec)'; }
+      }
+    } else {
+      $('sCd').textContent = 'Closed';
+      $('cdBox').classList.remove('alert');
+      const fin = samples.filter(s => s.t > close - 60 && s.t <= close);
+      if (fin.length) { val = avg(fin); label = 'Final settlement est.'; }
+      if (left < -3) refreshMarket();
+    }
+  }
+  $('sAvg').textContent = usd(val);
+  $('sAvgl').textContent = label;
+  if (val != null) {
+    if (!avgLine) avgLine = candles.createPriceLine({price: val, color: '#9aa6d6', lineWidth: 1, lineStyle: 1, axisLabelVisible: false, title: '60s avg'});
+    else avgLine.applyOptions({price: val});
+  }
+}
+
+// ---------- my lines ----------
+const lineObjs = new Map();
+let uid = Date.now();
+
+function drawLines() {
+  for (const [id, pl] of lineObjs) { candles.removePriceLine(pl); }
+  lineObjs.clear();
+  for (const l of cfg.lines) lineObjs.set(l.id, candles.createPriceLine({price: l.p, color: l.c, lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: l.n || ''}));
+  $('lines').innerHTML = cfg.lines.length ? cfg.lines.map(l =>
+    `<li data-id="${l.id}"><input type="color" value="${l.c}" data-f="c" aria-label="Line color">` +
+    `<span class="vals"><input type="number" step="0.01" value="${l.p}" data-f="p" aria-label="Line price">` +
+    `<input type="text" value="" placeholder="Label (optional)" data-f="n" aria-label="Line label"></span>` +
+    `<button type="button" class="x" data-del="${l.id}" aria-label="Delete line">×</button></li>`).join('')
+    : '<li class="note" style="display:block">No lines yet.</li>';
+  for (const l of cfg.lines) { const i = $('lines').querySelector(`[data-id="${l.id}"] [data-f="n"]`); if (i) i.value = l.n || ''; }
+}
+
+function addLine(p) {
+  if (p == null || isNaN(p)) return;
+  cfg.lines.push({id: String(uid++), p: Math.round(p * 100) / 100, c: COLORS[cfg.lines.length % COLORS.length], n: ''});
+  save(); drawLines();
+}
+
+$('lines').addEventListener('change', e => {
+  const li = e.target.closest('[data-id]'), f = e.target.dataset.f; if (!li || !f) return;
+  const l = cfg.lines.find(x => x.id === li.dataset.id); if (!l) return;
+  l[f] = f === 'p' ? +e.target.value : e.target.value;
+  save(); lineObjs.get(l.id)?.applyOptions({price: l.p, color: l.c, title: l.n || ''});
+});
+$('lines').addEventListener('click', e => {
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  cfg.lines = cfg.lines.filter(l => l.id !== b.dataset.del); save(); drawLines();
+});
+$('clear').addEventListener('click', () => { cfg.lines = []; save(); drawLines(); });
+$('addf').addEventListener('submit', e => { e.preventDefault(); addLine(parseFloat($('addp').value)); $('addp').value = ''; });
+
+let drawMode = false, drag = null, dragged = false;
+$('draw').addEventListener('click', () => { drawMode = !drawMode; $('draw').classList.toggle('on', drawMode); btcEl.classList.toggle('drawing', drawMode); });
+
+chart.subscribeClick(p => {
+  if (dragged) { dragged = false; return; }
+  if (!p.point || !(drawMode || p.sourceEvent?.shiftKey)) return;
+  addLine(candles.coordinateToPrice(p.point.y));
+  if (drawMode) $('draw').click();
+});
+
+const yOf = e => e.clientY - btcEl.getBoundingClientRect().top;
+const near = y => cfg.lines.find(l => { const c = candles.priceToCoordinate(l.p); return c != null && Math.abs(c - y) < 8; });
+
+btcEl.addEventListener('pointerdown', e => {
+  const l = near(yOf(e)); if (!l) return;
+  drag = l; dragged = false;
+  chart.applyOptions({handleScroll: false, handleScale: false});
+  btcEl.setPointerCapture(e.pointerId);
+  e.preventDefault();
+}, true);
+btcEl.addEventListener('pointermove', e => {
+  const y = yOf(e);
+  if (!drag) { btcEl.style.cursor = near(y) ? 'ns-resize' : ''; return; }
+  const p = candles.coordinateToPrice(y); if (p == null) return;
+  drag.p = Math.round(p * 100) / 100; dragged = true;
+  lineObjs.get(drag.id)?.applyOptions({price: drag.p});
+});
+const endDrag = () => {
+  if (!drag) return;
+  chart.applyOptions({handleScroll: true, handleScale: true});
+  drag = null; save(); drawLines();
+  setTimeout(() => { dragged = false; }, 50);
+};
+btcEl.addEventListener('pointerup', endDrag);
+btcEl.addEventListener('pointercancel', endDrag);
+
+// ---------- timeframe + settings ----------
+const TFS = [[60, '1m'], [300, '5m'], [900, '15m']];
+function drawTfs() {
+  $('tfs').innerHTML = TFS.map(([v, l]) => `<button type="button" data-tf="${v}" class="${v === cfg.tf ? 'on' : ''}">${l}</button>`).join(' ');
+}
+$('tfs').addEventListener('click', e => {
+  const b = e.target.closest('[data-tf]'); if (!b) return;
+  cfg.tf = +b.dataset.tf; save(); drawTfs(); last = null; loadCandles();
+});
+$('setSeries').value = cfg.series; $('setHost').value = cfg.host;
+$('setf').addEventListener('submit', e => {
+  e.preventDefault();
+  cfg.series = $('setSeries').value.trim().toUpperCase() || DEF.series;
+  cfg.host = $('setHost').value.trim() || DEF.host;
+  save(); mkt = null; refreshMarket();
+});
+
+// ---------- start ----------
+drawTfs(); drawLines();
+loadCandles().then(connect);
+refreshMarket();
+setInterval(() => { if (!document.hidden) refreshMarket(); }, 3000);
+}
+</script>
+</body>
+</html>
