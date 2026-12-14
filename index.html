@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My charts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b1433;--panel:#111c44;--line:#22306a;--ink:#eef2ff;--dim:#9aa6d6;--acc:#4fc1c6;--hot:#e8452c;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow-x:clip}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:14px max(2vw,16px);border-bottom:1px solid var(--line)}
+h1{font:700 26px/1.05 "Inter Tight",Inter,sans-serif;margin:0}
+#tape{flex:1 1 400px;min-height:46px}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 280px;min-height:0}
+#chartcol{display:flex;flex-direction:column;min-height:560px}
+#bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px max(2vw,16px)}
+#now{font:700 22px/1.1 "Inter Tight",Inter,sans-serif;margin-right:auto}
+button,input{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px}
+button{cursor:pointer;font-weight:500}
+button:hover{border-color:var(--acc)}
+button.on{background:var(--acc);color:#06222e;border-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#chart{flex:1;min-height:480px}
+aside{border-left:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+aside h2{font:600 15px/1.2 Inter,sans-serif;color:var(--dim);margin:4px 0 0}
+form{display:flex;gap:8px}
+form input{flex:1}
+ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+li{display:flex;gap:6px}
+li .sym{flex:1;text-align:left;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding-block:6px;line-height:1.25}
+li .sym small{color:var(--dim);font-size:13px}
+li .sym.on small{color:#06222e}
+li .x{padding:0 12px;color:var(--dim)}
+li .x:hover{color:var(--hot);border-color:var(--hot)}
+.note{font-size:13px;color:var(--dim);margin:0}
+.note a{color:var(--acc)}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}aside{border-left:0;border-top:1px solid var(--line)}#chart{min-height:420px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>My charts</h1>
+  <div id="tape"></div>
+</header>
+<main>
+  <section id="chartcol">
+    <div id="bar">
+      <div id="now"></div>
+      <div id="tfs"></div>
+    </div>
+    <div id="chart"></div>
+  </section>
+  <aside>
+    <h2>Add a symbol</h2>
+    <form id="add">
+      <input id="addsym" placeholder="e.g. NASDAQ:NVDA or TSLA" autocomplete="off" aria-label="Symbol to add">
+      <button type="submit">Add</button>
+    </form>
+    <p class="note">Use EXCHANGE:TICKER for exact matches, like COINBASE:BTCUSD or NYSE:F.</p>
+    <h2>Watchlist</h2>
+    <ul id="list"></ul>
+    <button id="reset" type="button">Reset watchlist</button>
+    <p class="note">Charts and data by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>. Stock quotes may be delayed. Your watchlist is saved in this browser.</p>
+  </aside>
+</main>
+<script>
+{
+const DEFAULT = [
+  {s:'NASDAQ:AAPL', n:'Apple'},
+  {s:'NASDAQ:NVDA', n:'Nvidia'},
+  {s:'NASDAQ:TSLA', n:'Tesla'},
+  {s:'AMEX:SPY', n:'S&P 500 ETF'},
+  {s:'NASDAQ:QQQ', n:'Nasdaq 100 ETF'},
+  {s:'COINBASE:BTCUSD', n:'Bitcoin'},
+  {s:'COINBASE:ETHUSD', n:'Ethereum'}
+];
+const TFS = [['1','1m'],['5','5m'],['15','15m'],['60','1h'],['240','4h'],['D','1D'],['W','1W']];
+const KEY = 'mycharts.v1';
+
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null } catch { return null } };
+let st = load() || {list: DEFAULT, sym: DEFAULT[0].s, tf: 'D'};
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)) } catch {} };
+
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// Inject a TradingView embed widget into an element
+function widget(el, name, cfg) {
+  el.innerHTML = '<div class="tradingview-widget-container" style="height:100%;width:100%"><div class="tradingview-widget-container__widget" style="height:100%;width:100%"></div></div>';
+  const s = document.createElement('script');
+  s.src = 'https://s3.tradingview.com/external-embedding/embed-widget-' + name + '.js';
+  s.async = true;
+  s.textContent = JSON.stringify(cfg);
+  el.firstChild.appendChild(s);
+}
+
+function drawChart() {
+  widget(document.getElementById('chart'), 'advanced-chart', {
+    autosize: true, symbol: st.sym, interval: st.tf,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Etc/UTC',
+    theme: 'dark', style: '1', locale: 'en',
+    backgroundColor: '#0b1433', gridColor: 'rgba(34,48,106,0.6)',
+    allow_symbol_change: true, hide_side_toolbar: false,
+    studies: ['STD;Volume'], support_host: 'https://www.tradingview.com'
+  });
+  const item = st.list.find(i => i.s === st.sym);
+  document.getElementById('now').textContent = item ? item.n + ' · ' + item.s : st.sym;
+}
+
+function drawTape() {
+  widget(document.getElementById('tape'), 'ticker-tape', {
+    symbols: st.list.map(i => ({proName: i.s, title: i.n})),
+    showSymbolLogo: true, isTransparent: true, displayMode: 'adaptive',
+    colorTheme: 'dark', locale: 'en'
+  });
+}
+
+function drawTfs() {
+  document.getElementById('tfs').innerHTML = TFS.map(([v, l]) =>
+    `<button type="button" data-tf="${v}" class="${v === st.tf ? 'on' : ''}">${l}</button>`).join(' ');
+}
+
+function drawList() {
+  document.getElementById('list').innerHTML = st.list.map((i, k) =>
+    `<li><button type="button" class="sym ${i.s === st.sym ? 'on' : ''}" data-k="${k}">${esc(i.n)}<small>${esc(i.s)}</small></button>` +
+    `<button type="button" class="x" data-del="${k}" aria-label="Remove ${esc(i.n)}">×</button></li>`).join('');
+}
+
+document.getElementById('tfs').addEventListener('click', e => {
+  const b = e.target.closest('[data-tf]'); if (!b) return;
+  st.tf = b.dataset.tf; save(); drawTfs(); drawChart();
+});
+
+document.getElementById('list').addEventListener('click', e => {
+  const d = e.target.closest('[data-del]');
+  if (d) {
+    const [gone] = st.list.splice(+d.dataset.del, 1);
+    if (gone.s === st.sym && st.list.length) st.sym = st.list[0].s;
+    save(); drawList(); drawTape(); if (gone.s !== st.sym) drawChart();
+    return;
+  }
+  const b = e.target.closest('[data-k]'); if (!b) return;
+  st.sym = st.list[+b.dataset.k].s; save(); drawList(); drawChart();
+});
+
+document.getElementById('add').addEventListener('submit', e => {
+  e.preventDefault();
+  const inp = document.getElementById('addsym');
+  const s = inp.value.trim().toUpperCase().replace(/\s+/g, '');
+  if (!s) return;
+  if (!st.list.some(i => i.s === s)) st.list.push({s, n: s.split(':').pop()});
+  st.sym = s; inp.value = '';
+  save(); drawList(); drawTape(); drawChart();
+});
+
+document.getElementById('reset').addEventListener('click', () => {
+  st.list = DEFAULT.slice(); st.sym = DEFAULT[0].s; save(); drawList(); drawTape(); drawChart();
+});
+
+drawTfs(); drawList(); drawTape(); drawChart();
+}
+</script>
+</body>
+</html>
