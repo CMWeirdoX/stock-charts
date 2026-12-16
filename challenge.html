@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>30-day sim challenge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b1433;--panel:#111c44;--line:#22306a;--ink:#eef2ff;--dim:#9aa6d6;--acc:#4fc1c6;--yel:#f7e463;--hot:#e8452c;--up:#26a69a;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--acc)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:14px max(2vw,16px);border-bottom:1px solid var(--line)}
+header h1{font:700 26px/1.05 "Inter Tight",Inter,sans-serif;margin:0;margin-right:auto}
+header nav{display:flex;gap:16px;flex-wrap:wrap}
+.wrap{max-width:1240px;margin:0 auto;padding:20px max(2vw,16px) 48px}
+#status{font:700 clamp(28px,4vw,44px)/1.05 "Inter Tight",Inter,sans-serif;margin:0 0 6px}
+#status.fail{color:var(--hot)}#status.pass{color:var(--up)}
+#statusSub{color:var(--dim);margin:0 0 18px}
+#stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:20px}
+.stat{background:var(--bg);padding:12px 14px}
+.stat b{display:block;font:700 24px/1.15 "Inter Tight",Inter,sans-serif;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--dim)}
+.bad b{color:var(--hot)}.good b{color:var(--up)}
+.meter{height:8px;background:var(--panel);border-radius:4px;margin-top:6px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--acc)}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+h2{font:600 18px/1.2 Inter,sans-serif;margin:0 0 12px}
+#chart{width:100%;height:260px;display:block}
+form.log{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--dim)}
+label.chk{flex-direction:row;align-items:center;gap:10px;font-size:15px;color:var(--ink);min-height:44px}
+label.wide{grid-column:1/-1}
+input,textarea,select,button{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 12px}
+textarea{padding:10px 12px;min-height:70px;resize:vertical}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--acc)}
+button{cursor:pointer;font-weight:600;background:var(--panel)}
+button.primary{background:var(--acc);color:#06222e;border-color:var(--acc)}
+button:hover{border-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;grid-column:1/-1}
+ul.rules{margin:0;padding-left:20px}
+ul.rules li{margin:4px 0}
+ol.check{margin:0;padding-left:20px}
+ol.check li{margin:6px 0}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--dim);font-weight:600}
+td.num{text-align:right;white-space:nowrap}
+td .tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:10px;background:rgba(232,69,44,.18);color:#ffb3a7;margin:0 4px 4px 0}
+td button{min-height:36px;padding:0 10px;font-size:14px}
+.pos{color:var(--up)}.neg{color:var(--hot)}
+.note{font-size:13px;color:var(--dim)}
+details summary{cursor:pointer;font-weight:600;min-height:32px}
+.sett{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
+.sample{font-size:13px;color:var(--yel)}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}#stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--dim)}.stack td:empty{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>30-day sim challenge</h1>
+  <nav><a href="index.html">Watchlist charts</a><a href="kalshi.html">BTC 15-minute board</a></nav>
+</header>
+<div class="wrap">
+  <p id="status">Ready to start</p>
+  <p id="statusSub">Trade on the simulator with prop firm rules. Log each day after the close.</p>
+  <p class="sample" id="sampleNote" hidden>Showing 3 sample days so you can see how it works. They're removed when you log your first real day.</p>
+
+  <section id="stats"></section>
+
+  <div class="grid">
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <section class="card">
+        <h2>Balance vs max-loss line</h2>
+        <svg id="chart" role="img" aria-label="Account balance and trailing max loss line by day"></svg>
+        <p class="note" style="margin:8px 0 0">Teal: end-of-day balance. Red dashed: max-loss line (trails your best closing balance, stops at your starting balance). Yellow: profit target.</p>
+      </section>
+
+      <section class="card">
+        <h2 id="formTitle">Log today</h2>
+        <form class="log" id="logf">
+          <label>Date<input type="date" id="fDate" required></label>
+          <label>Net P&amp;L ($, after fees)<input type="number" id="fPnl" step="0.01" inputmode="decimal" required placeholder="-45.50"></label>
+          <label>Number of trades<input type="number" id="fTrades" min="0" step="1" inputmode="numeric" placeholder="3"></label>
+          <label>Most contracts at once<input type="number" id="fSize" min="0" step="1" inputmode="numeric" placeholder="1"></label>
+          <label class="chk"><input type="checkbox" id="fFlat" checked>Flat before the close</label>
+          <label class="chk"><input type="checkbox" id="fPlan" checked>Followed my plan</label>
+          <label class="wide">What I learned / mistakes<textarea id="fNote" placeholder="Chased a breakout at 9:45, no setup. Stopped after 2 losses like the plan says."></textarea></label>
+          <div class="row">
+            <button type="submit" class="primary" id="fSave">Save day</button>
+            <button type="button" id="fCancel" hidden>Cancel edit</button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <section class="card">
+        <h2>The rules (Topstep 50K style)</h2>
+        <ul class="rules" id="rulesList"></ul>
+      </section>
+      <section class="card">
+        <h2>Before every session</h2>
+        <ol class="check">
+          <li>Check the economic calendar for 8:30 and 10:00 AM ET news.</li>
+          <li>Mark yesterday's high, low and the overnight range.</li>
+          <li>Write your setup: what must happen before you enter.</li>
+          <li>Set your stop on every trade. No stop, no trade.</li>
+          <li>Stop for the day after 2 losing trades or hitting your daily limit.</li>
+          <li>Start your screen recording.</li>
+        </ol>
+      </section>
+      <section class="card">
+        <details>
+          <summary>Settings and backup</summary>
+          <form class="sett" id="setf"></form>
+          <div class="row" style="margin-top:12px">
+            <button type="button" id="saveSet">Save settings</button>
+            <button type="button" id="copyCsv">Copy log as CSV</button>
+            <button type="button" id="exportJson">Download backup</button>
+            <label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:15px">Restore<input type="file" id="importJson" accept=".json,application/json" style="padding:8px;max-width:210px"></label>
+            <button type="button" id="resetAll">Start over</button>
+          </div>
+          <p class="note" id="setMsg">Your log is saved in this browser. Download a backup now and then, or to move it to another device.</p>
+        </details>
+      </section>
+    </div>
+  </div>
+
+  <section class="card" style="margin-top:20px">
+    <h2>Daily log</h2>
+    <div class="scroll">
+      <table class="stack">
+        <thead><tr><th>Day</th><th>Date</th><th>P&amp;L</th><th>Balance</th><th>Room left</th><th>Trades</th><th>Rule breaks</th><th>Notes</th><th></th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script>
+{
+const KEY = 'simchallenge.v1';
+const DEF_SET = {start: 50000, target: 3000, maxLoss: 2000, daily: 1000, consistency: 50, maxSize: 2, days: 30};
+const SET_FIELDS = [
+  ['start', 'Starting balance ($)'], ['target', 'Profit target ($)'], ['maxLoss', 'Max loss, EOD trailing ($)'],
+  ['daily', 'Daily loss limit ($)'], ['consistency', 'Best day max % of profit'], ['maxSize', 'Max contracts (your rule)'], ['days', 'Challenge length (days)']
+];
+const $ = id => document.getElementById(id);
+const usd = (n, sign) => (sign && n > 0 ? '+' : n < 0 ? '−' : '') + '$' + Math.abs(n).toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 2});
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const nice = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, {weekday: 'short', month: 'short', day: 'numeric'}); };
+
+const SAMPLE = (() => {
+  const out = [], base = new Date(); let k = 0;
+  for (let i = 5; out.length < 3 && i > 0; i--) {
+    const d = new Date(base); d.setDate(d.getDate() - i);
+    if (d.getDay() === 0 || d.getDay() === 6) continue;
+    const ds = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const s = [
+      {pnl: 212, trades: 3, size: 1, flat: true, plan: true, note: 'Waited for the 9:45 pullback into the gap. Took profit at prior high.'},
+      {pnl: -164, trades: 5, size: 2, flat: true, plan: false, note: 'Revenge traded after the first loss. Should have stopped at 2 losses.'},
+      {pnl: 98, trades: 2, size: 1, flat: true, plan: true, note: 'Quiet day. Two small wins, done by 10:30.'}
+    ][k++];
+    out.push(Object.assign({id: 's' + k, date: ds, sample: true}, s));
+  }
+  return out;
+})();
+
+let st;
+try { st = JSON.parse(localStorage.getItem(KEY)) } catch {}
+if (!st || !Array.isArray(st.log)) st = {set: Object.assign({}, DEF_SET), log: SAMPLE};
+st.set = Object.assign({}, DEF_SET, st.set);
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)) } catch {} };
+let editing = null;
+
+function compute() {
+  const S = st.set, rows = [];
+  let bal = S.start, line = S.start - S.maxLoss, failDay = null, best = 0, total = 0;
+  const days = st.log.slice().sort((a, b) => a.date.localeCompare(b.date));
+  days.forEach((d, i) => {
+    const lineBefore = line;
+    bal = Math.round((bal + (+d.pnl || 0)) * 100) / 100;
+    total = bal - S.start;
+    if (d.pnl > best) best = +d.pnl;
+    const breaks = [];
+    if (d.pnl <= -S.daily) breaks.push('Daily limit');
+    if (d.size > S.maxSize) breaks.push('Too many contracts');
+    if (!d.flat) breaks.push('Held past close');
+    if (!d.plan) breaks.push('Off plan');
+    if (bal <= lineBefore && failDay == null) { failDay = i + 1; breaks.unshift('Max loss hit'); }
+    line = Math.min(S.start, Math.max(line, bal - S.maxLoss));
+    rows.push({d, n: i + 1, bal, line: lineBefore, room: bal - line, breaks});
+  });
+  const pos = days.filter(d => d.pnl > 0), neg = days.filter(d => d.pnl < 0);
+  const consPct = total > 0 ? best / total * 100 : 0;
+  return {rows, bal, line, total, failDay, best, consPct, days, pos, neg,
+    breaks: rows.reduce((s, r) => s + r.breaks.filter(b => b !== 'Max loss hit').length, 0),
+    planDays: days.filter(d => d.plan).length};
+}
+
+function render() {
+  const S = st.set, c = compute(), n = c.days.length;
+  $('sampleNote').hidden = !st.log.some(d => d.sample);
+
+  // status line
+  const st$ = $('status'), sub = $('statusSub');
+  st$.className = '';
+  const hit = c.total >= S.target, consOk = c.consPct <= S.consistency;
+  if (!n) { st$.textContent = 'Ready to start'; sub.textContent = 'Trade on the simulator with these rules. Log each day after the close.'; }
+  else if (c.failDay) { st$.textContent = 'Account would have failed on day ' + c.failDay; st$.className = 'fail'; sub.textContent = 'Keep logging to finish the 30 days, but this is the signal to keep practicing before paying for an evaluation.'; }
+  else if (hit && consOk) { st$.textContent = 'Target reached: you would have passed'; st$.className = 'pass'; sub.textContent = 'Keep going to day ' + S.days + ' to prove it was not luck.'; }
+  else if (hit) { st$.textContent = 'Target reached, consistency not met yet'; sub.textContent = 'Your best day is ' + c.consPct.toFixed(0) + '% of your profit. Keep adding smaller green days until it is under ' + S.consistency + '%.'; }
+  else { st$.textContent = usd(S.target - c.total) + ' to go'; sub.textContent = 'Day ' + n + ' of ' + S.days + '. ' + usd(c.bal - c.line) + ' of room above the max-loss line.'; }
+
+  const room = c.bal - c.line;
+  const winRate = n ? Math.round(c.pos.length / n * 100) : 0;
+  const avg = a => a.length ? a.reduce((s, d) => s + +d.pnl, 0) / a.length : 0;
+  const stats = [
+    {v: usd(c.total, true), l: 'Total P&L', cls: c.total > 0 ? 'good' : c.total < 0 ? 'bad' : '', meter: Math.max(0, Math.min(100, c.total / S.target * 100))},
+    {v: usd(room), l: 'Room above max-loss line', cls: room < S.maxLoss * 0.35 ? 'bad' : '', meter: Math.max(0, Math.min(100, room / S.maxLoss * 100))},
+    {v: n + ' / ' + S.days, l: 'Days logged', meter: Math.min(100, n / S.days * 100)},
+    {v: winRate + '%', l: 'Green days'},
+    {v: usd(avg(c.pos)) + ' / ' + usd(avg(c.neg)), l: 'Avg green / red day'},
+    {v: c.total > 0 ? c.consPct.toFixed(0) + '%' : '—', l: 'Best day % of profit (max ' + S.consistency + '%)', cls: c.total >= S.target && c.consPct > S.consistency ? 'bad' : ''},
+    {v: c.breaks, l: 'Rule breaks', cls: c.breaks ? 'bad' : 'good'},
+    {v: n ? Math.round(c.planDays / n * 100) + '%' : '—', l: 'Days on plan'}
+  ];
+  $('stats').innerHTML = stats.map(s => `<div class="stat ${s.cls || ''}"><b>${s.v}</b><span>${s.l}</span>${s.meter != null ? `<div class="meter"><i style="width:${s.meter}%"></i></div>` : ''}</div>`).join('');
+
+  $('rulesList').innerHTML = [
+    'Simulated ' + usd(S.start) + ' account. Reach <b>' + usd(S.target) + '</b> profit.',
+    'Max loss <b>' + usd(S.maxLoss) + '</b>, end-of-day trailing. The line follows your best closing balance and stops moving at ' + usd(S.start) + '.',
+    'Daily loss limit <b>' + usd(S.daily) + '</b>. Stop trading for the day when you hit it.',
+    'No single day can be more than <b>' + S.consistency + '%</b> of your total profit.',
+    'Trade MNQ or MES only, at most <b>' + S.maxSize + '</b> contracts at once.',
+    'Be flat by <b>4:10 PM ET (1:10 PM PT)</b>. No overnight holds.',
+    'Pass = target reached, consistency met, and max loss never hit, over ' + S.days + ' trading days.'
+  ].map(t => '<li>' + t + '</li>').join('');
+
+  $('tbody').innerHTML = c.rows.length ? c.rows.slice().reverse().map(r => `<tr>
+    <td>${r.n}</td><td>${esc(nice(r.d.date))}${r.d.sample ? ' <span class="sample">sample</span>' : ''}</td>
+    <td class="num ${r.d.pnl > 0 ? 'pos' : r.d.pnl < 0 ? 'neg' : ''}">${usd(+r.d.pnl, true)}</td>
+    <td class="num">${usd(r.bal)}</td><td class="num">${usd(r.room)}</td>
+    <td class="num">${esc(r.d.trades ?? '')}${r.d.size ? ' · ' + esc(r.d.size) + ' ct' : ''}</td>
+    <td>${r.breaks.map(b => '<span class="tag">' + esc(b) + '</span>').join('')}</td>
+    <td>${esc(r.d.note)}</td>
+    <td><button type="button" data-edit="${esc(r.d.id)}">Edit</button> <button type="button" data-del="${esc(r.d.id)}">Delete</button></td></tr>`).join('')
+    : '<tr><td colspan="9" class="note">No days logged yet. Trade on the simulator, then log your day above after the close.</td></tr>';
+
+  drawChart(c);
+}
+
+function drawChart(c) {
+  const svg = $('chart'), W = svg.clientWidth || 600, H = svg.clientHeight || 260, S = st.set;
+  const padL = 64, padR = 12, padT = 12, padB = 26;
+  const pts = [{n: 0, bal: S.start, line: S.start - S.maxLoss}].concat(c.rows.map(r => ({n: r.n, bal: r.bal, line: Math.min(S.start, Math.max(r.line, r.bal - S.maxLoss))})));
+  const N = Math.max(S.days, pts.length - 1);
+  const vals = pts.flatMap(p => [p.bal, p.line]).concat([S.start + S.target]);
+  let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo) * 0.08 || 200; lo -= pad; hi += pad;
+  const x = n => padL + (W - padL - padR) * n / N, y = v => padT + (H - padT - padB) * (1 - (v - lo) / (hi - lo));
+  const path = k => pts.map((p, i) => (i ? 'L' : 'M') + x(p.n).toFixed(1) + ' ' + y(p[k]).toFixed(1)).join(' ');
+  const ticks = [lo + pad, S.start, S.start + S.target, hi - pad].filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b);
+  const tickLabels = []; for (const v of ticks) if (!tickLabels.length || Math.abs(y(v) - y(tickLabels[tickLabels.length - 1])) > 16) tickLabels.push(v);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML =
+    tickLabels.map(v => `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="#22306a"/><text x="${padL - 8}" y="${y(v) + 4}" fill="#9aa6d6" font-size="12" text-anchor="end">${'$' + Math.round(v).toLocaleString()}</text>`).join('') +
+    `<line x1="${padL}" x2="${W - padR}" y1="${y(S.start + S.target)}" y2="${y(S.start + S.target)}" stroke="#f7e463" stroke-width="1.5"/>` +
+    `<path d="${path('line')}" fill="none" stroke="#e8452c" stroke-width="2" stroke-dasharray="6 4"/>` +
+    `<path d="${path('bal')}" fill="none" stroke="#4fc1c6" stroke-width="2.5"/>` +
+    pts.slice(1).map(p => `<circle cx="${x(p.n)}" cy="${y(p.bal)}" r="3" fill="#4fc1c6"/>`).join('') +
+    `<text x="${padL}" y="${H - 6}" fill="#9aa6d6" font-size="12">Day 1</text><text x="${W - padR}" y="${H - 6}" fill="#9aa6d6" font-size="12" text-anchor="end">Day ${N}</text>`;
+}
+const ro = new ResizeObserver(() => drawChart(compute())); ro.observe($('chart'));
+
+// ----- form -----
+function resetForm() {
+  editing = null; $('logf').reset(); $('fDate').value = today(); $('fFlat').checked = true; $('fPlan').checked = true;
+  $('formTitle').textContent = 'Log today'; $('fSave').textContent = 'Save day'; $('fCancel').hidden = true;
+}
+$('logf').addEventListener('submit', e => {
+  e.preventDefault();
+  const day = {date: $('fDate').value, pnl: +$('fPnl').value, trades: $('fTrades').value === '' ? null : +$('fTrades').value,
+    size: $('fSize').value === '' ? null : +$('fSize').value, flat: $('fFlat').checked, plan: $('fPlan').checked, note: $('fNote').value.trim()};
+  if (!day.date || isNaN(day.pnl)) return;
+  st.log = st.log.filter(d => !d.sample);
+  if (editing) { Object.assign(st.log.find(d => d.id === editing) || {}, day); }
+  else {
+    const same = st.log.find(d => d.date === day.date);
+    if (same) Object.assign(same, day); else st.log.push(Object.assign({id: String(Date.now())}, day));
+  }
+  save(); resetForm(); render();
+});
+$('fCancel').addEventListener('click', resetForm);
+$('tbody').addEventListener('click', e => {
+  const ed = e.target.closest('[data-edit]'), del = e.target.closest('[data-del]');
+  if (del) {
+    const b = del;
+    if (b.dataset.armed) { st.log = st.log.filter(d => d.id !== b.dataset.del); save(); render(); }
+    else { b.dataset.armed = '1'; b.textContent = 'Confirm'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Delete'; } }, 3000); }
+  }
+  if (ed) {
+    const d = st.log.find(x => x.id === ed.dataset.edit); if (!d) return;
+    editing = d.id; $('fDate').value = d.date; $('fPnl').value = d.pnl; $('fTrades').value = d.trades ?? ''; $('fSize').value = d.size ?? '';
+    $('fFlat').checked = !!d.flat; $('fPlan').checked = !!d.plan; $('fNote').value = d.note || '';
+    $('formTitle').textContent = 'Edit ' + nice(d.date); $('fSave').textContent = 'Save changes'; $('fCancel').hidden = false;
+    $('logf').scrollIntoView({behavior: 'smooth', block: 'start'});
+  }
+});
+
+// ----- settings & backup -----
+function drawSettings() {
+  $('setf').innerHTML = SET_FIELDS.map(([k, l]) => `<label>${l}<input type="number" id="set_${k}" value="${st.set[k]}" step="any" inputmode="decimal"></label>`).join('');
+}
+const msg = t => { $('setMsg').textContent = t; };
+$('saveSet').addEventListener('click', () => {
+  for (const [k] of SET_FIELDS) { const v = parseFloat($('set_' + k).value); if (!isNaN(v) && v >= 0) st.set[k] = v; }
+  save(); render(); msg('Settings saved.');
+});
+$('copyCsv').addEventListener('click', async () => {
+  const c = compute();
+  const csv = ['Day,Date,PnL,Balance,Trades,Contracts,Flat,On plan,Rule breaks,Notes'].concat(c.rows.map(r =>
+    [r.n, r.d.date, r.d.pnl, r.bal, r.d.trades ?? '', r.d.size ?? '', r.d.flat ? 'yes' : 'no', r.d.plan ? 'yes' : 'no', r.breaks.join('; '), '"' + (r.d.note || '').replace(/"/g, '""') + '"'].join(','))).join('\n');
+  try { await navigator.clipboard.writeText(csv); msg('Copied. Paste it into Google Sheets or Excel.'); } catch { msg('Copy was blocked by the browser.'); }
+});
+$('exportJson').addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(st, null, 1)], {type: 'application/json'}));
+  a.download = 'sim-challenge-' + today() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  msg('Backup downloaded.');
+});
+$('importJson').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!Array.isArray(d.log)) throw 0;
+    st = {set: Object.assign({}, DEF_SET, d.set), log: d.log.map(x => ({id: String(x.id ?? Date.now() + Math.random()), date: String(x.date), pnl: +x.pnl, trades: x.trades ?? null, size: x.size ?? null, flat: !!x.flat, plan: !!x.plan, note: String(x.note ?? '')}))};
+    save(); drawSettings(); render(); msg('Backup restored: ' + st.log.length + ' days.');
+  } catch { msg('That file is not a challenge backup.'); }
+  e.target.value = '';
+});
+$('resetAll').addEventListener('click', e => {
+  const b = e.currentTarget;
+  if (b.dataset.armed) { st = {set: Object.assign({}, st.set), log: []}; save(); render(); b.textContent = 'Start over'; delete b.dataset.armed; msg('Log cleared. Settings kept.'); }
+  else { b.dataset.armed = '1'; b.textContent = 'Tap again to erase all days'; setTimeout(() => { if (b.dataset.armed) { delete b.dataset.armed; b.textContent = 'Start over'; } }, 4000); }
+});
+
+resetForm(); drawSettings(); render();
+}
+</script>
+</body>
+</html>
